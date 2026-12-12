@@ -1,0 +1,8 @@
+__pycache__/
+build/
+runs/
+*.pyc
+*.exe
+*.o
+*.bin
+.env
