@@ -1,6 +1,10 @@
 __pycache__/
 build/
 runs/
+vault/
+*.sqlite*
+*.jsonl
+*.ndjson
 *.pyc
 *.exe
 *.o

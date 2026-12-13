@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="__POLICY__">
+<title>人工现实 · 外部观测台</title>
+<style>
+:root{--ink:#183445;--dim:#526b78;--paper:#f1f5f6;--line:#d8e3e6;--green:#007a71;--shade:#e1f3ee;--blue:#5248a5;--rust:#b74e23}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#132f40;color:white}main,header>div{width:min(1320px,94%);margin:auto}
+header>div,.row,nav,.brand,.bar,.legend,.scrub,.choice,.head{display:flex;align-items:center;gap:14px}header>div{height:69px;justify-content:space-between}
+.brand{font-size:21px;letter-spacing:.06em;font-weight:650}.brand span{font-weight:400;font-size:14px;letter-spacing:.04em;border-left:1px solid #5c707c;padding-left:14px;color:#d4e5eb}
+.tag{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:20px;font-size:13px;color:var(--green);background:var(--shade)}
+header .tag{background:#284856;color:#cef6eb}.dot{width:8px;height:8px;display:inline-block;border-radius:50%;background:currentColor}
+h1,h2,p,h3{margin:0}h1{font-size:23px;letter-spacing:.04em}h2{font-size:17px}h3{font-size:15px}
+button,select,input{font:inherit;cursor:pointer;accent-color:var(--green)}select,button{border:1px solid #c5d5da;border-radius:6px;color:var(--ink);background:white;padding:6px 12px;min-height:36px}
+button:hover,select:hover{border-color:var(--green);color:var(--green)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #47a1df;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
+.bar{margin:22px 0 16px;justify-content:space-between;flex-wrap:wrap}.choice{gap:10px;flex-wrap:wrap}
+label{color:var(--dim);display:flex;align-items:center;gap:7px}.dim,small,footer{color:var(--dim);font-size:13px}#serial{color:#bdd5dc}
+nav{border-bottom:1px solid #bfd0d6;gap:26px;overflow:auto;margin-bottom:16px}
+nav button{font-weight:550;border:0;border-radius:0;background:transparent;padding:7px 2px 11px;white-space:nowrap;border-bottom:3px solid transparent;font-size:15px;color:var(--dim)}
+nav [aria-selected=true]{color:var(--green);border-color:var(--green)}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+.pad{padding:18px 22px}.head{justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(340px,1fr);gap:0 14px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:12px}
+.strip div{background:#f6f9fa;padding:8px 12px;border-right:1px solid var(--line)}.strip div:last-child{border:0}.strip strong{display:block;font-size:21px}strong{font-weight:650}
+.legend{gap:16px;flex-wrap:wrap;font-size:13px}.legend span,.ident{display:inline-flex;gap:6px;align-items:center;font-weight:600}
+#timeline{padding:10px 18px;gap:12px;flex-wrap:wrap}.scrub{flex:1;min-width:170px}.scrub input{width:100%;min-width:80px}.play{background:var(--green);color:white;border-color:var(--green);font-weight:550;min-width:78px}.play:hover{background:#00665f;color:white}
+.step{padding:4px 10px;font-size:17px;font-weight:700}.clock{min-width:108px}#phase{font-weight:550;color:var(--green)}
+svg.chart{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;cursor:crosshair}svg text{font-size:13px;fill:#536b78;font-family:inherit}.life{padding:12px 0;border-top:1px solid var(--line)}
+.life:first-of-type{border-top:0}.life strong{font-size:23px}.life small{display:block}.life .row,.btw{justify-content:space-between}
+.meter{background:#e6eef1;height:6px;border-radius:8px;overflow:hidden;margin:5px 0 6px}.meter i{display:block;height:100%;border-radius:8px}
+.world{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:5px 0 9px}
+.world span{display:grid;place-content:center;height:28px;border-radius:3px;font-size:12px;font-weight:550}.changed{outline:2px solid var(--rust);outline-offset:-2px}
+.scroll{overflow:auto;max-height:540px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}th,td{padding:9px 10px;border-bottom:1px solid #e3ecef;text-align:right}th{color:#45606d;background:#f0f5f7;position:sticky;top:0;font-weight:550;z-index:1}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}tr:hover{background:#f3faf8}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.note{font-size:13px;line-height:1.85;color:var(--dim);margin-top:10px}.notice{border-left:3px solid var(--rust);background:#fff4ed;padding:8px 14px;margin-bottom:14px}.hero{font-size:20px;color:var(--green);font-weight:600}
+.wait{text-align:center;padding:14vh 20px}.empty{padding:22px;text-align:center;color:var(--dim)}.flat{border:0;background:transparent;padding:0;min-height:0;color:var(--green);text-decoration:underline;text-underline-offset:3px}
+footer{padding:2px 0 26px}#error{color:#8b340e;margin:10px 0}#error:empty,[hidden]{display:none!important}.dist{vertical-align:middle;width:155px}
+@media(max-width:960px){.grid,.pair{grid-template-columns:1fr}.bar{gap:12px}.pad{padding:15px}.pair{gap:0}.world span{font-size:11px}.right{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.right .life{border:0}.right .life .row{flex-wrap:wrap;gap:2px}.brand{font-size:18px}nav{gap:18px}}
+@media(max-width:620px){header>div{height:57px}.brand{gap:8px}.brand span{padding-left:8px;font-size:12px}#serial{display:none}.tag{font-size:12px}.choice label{display:grid;gap:2px}.choice{gap:6px;width:100%;justify-content:space-between}.choice select{padding:4px;font-size:13px}.choice label:last-child{display:flex}h1{font-size:21px}nav{gap:13px;justify-content:space-between}nav button{font-size:13px}.strip div{padding:6px}.strip strong{font-size:17px}.strip small{font-size:11px}.scrub{order:5;min-width:100%}.bar{margin-top:16px}.right{display:block}.right .life{border-top:1px solid var(--line)}.world{gap:2px}.world span{font-size:9px;height:23px}.legend{gap:8px}#timeline{gap:7px;padding:9px}.pad{padding:12px}.clock{min-width:80px}#play{min-width:65px;padding:6px}#phase{font-size:12px}.dim,small{font-size:12px}header .row{gap:6px}.chart text{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="brand"><svg width="35" height="34" viewBox="0 0 36 34" fill="none" aria-hidden="true"><path stroke="#68e0c5" stroke-width="3" d="M1 25H9V10H18V18H27V4H35"/><path stroke="#cee4ef" stroke-width="3" d="M1 16H5M14 26H23V23H34"/></svg>人工现实<span>外部观测台</span></div>
+<div class="row"><span id="serial"></span><span class="tag"><i class="dot"></i><span id="status">读取中</span></span></div>
+</div></header>
+<main>
+<div id="error" role="alert"></div>
+<div id="waiting" class="wait"><h1>等待公开事件</h1><p class="dim">分区停机并完成核算后，曲线会在这里更新。</p></div>
+<div id="app" hidden>
+<div class="bar"><h1 id="title">生命轨迹</h1>
+<div class="choice">
+<label>组织<select id="group"></select></label>
+<label>条件<select id="arm"></select></label>
+<label>种子<select id="seed"></select></label>
+<label id="followLabel"><input type="checkbox" id="follow" checked>跟随最新</label>
+</div></div>
+<nav role="tablist" aria-label="外部观测模块">
+<button role="tab" aria-selected="true">生命轨迹</button>
+<button role="tab" aria-selected="false">行动与资料库</button>
+<button role="tab" aria-selected="false">群体关系</button>
+<button role="tab" aria-selected="false">迁移与对照</button>
+<button id="memoryTab" role="tab" aria-selected="false" hidden>经验检验</button>
+</nav>
+<section class="box row" id="timeline">
+<button id="play" class="play">▶ 回放</button>
+<button id="back" class="step" aria-label="上一周期">‹</button>
+<div class="scrub"><input id="cursor" aria-label="已完成周期" type="range" min="0" max="1" value="0"></div>
+<button id="next" class="step" aria-label="下一周期">›</button>
+<span id="clock" class="clock"></span><span id="phase"></span></section>
+<div id="view"></div>
+</div>
+<footer>只读观测　所有操作仅改变本页视图。每段核算后更新，周期从 1 计，库内位置从 0 计。寿命变化不能单独证明学习、合作或求生意愿。</footer>
+</main>
+<script>
+const archive="__ARCHIVE__";
+__VIEWER__
+</script>
+</body>
+</html>

@@ -31,6 +31,9 @@ static void advance(World *w, unsigned t) {
 
 typedef struct {
     Byte kind, addr, value, target, cost;
+#ifdef COUNT_ACCESS
+    Byte reads[4];
+#endif
 } Request;
 
 typedef struct {
@@ -46,12 +49,18 @@ typedef struct {
 _Static_assert(sizeof(Event) == 12 && sizeof(Report) <= 65536, "report");
 
 /* 外部规则只结算有效改写。重复收益依次递减，独立于驱动开关。 */
+#ifdef CONTINUITY
+static Event settle(World *w, unsigned t, unsigned id, unsigned n, Request r,
+                    Byte pulse, unsigned clock, unsigned rule) {
+#else
 static Event apply(World *w, unsigned t, unsigned id, unsigned n, Request r, Byte pulse) {
+    const unsigned clock = t;
+#endif
     Event e = {.tick=t, .id=id, .cost=r.cost, .kind=r.kind, .target=id, .pressure=pulse};
     w->fuel -= r.cost;
     if (r.kind == WRITE || r.kind == TRANSFER) {
         e.addr = r.addr;
-        if (!allowed(r.addr, t)) {
+        if (!allowed(r.addr, clock)) {
             e.kind = DENIED;
         } else {
             unsigned bank = r.addr / WIDTH;
@@ -60,7 +69,13 @@ static Event apply(World *w, unsigned t, unsigned id, unsigned n, Request r, Byt
             e.after = w->cells[r.addr] = r.value;
             if (r.kind == TRANSFER) e.target = r.target % n;
             /* 临时的外部有效性标准，不向个体发送答案或得分。 */
+#ifdef CONTINUITY
+            unsigned diff = e.after ^ w->cells[peer];
+            int eligible = rule ? (diff >> 6) == (rule == 2 ? 3u : 0u) : !(diff & 3);
+            if (e.before != e.after && eligible) {
+#else
             if (e.before != e.after && (e.after & 3) == (w->cells[peer] & 3)) {
+#endif
                 Byte *hits = &w->hits[id][bank];
                 unsigned gain = *hits < 3 ? 8u >> *hits : 1u;
                 Byte *life = &w->life[e.target];

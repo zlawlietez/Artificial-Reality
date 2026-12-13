@@ -1,4 +1,4 @@
-"""专用的无设备虚拟机。来宾只接收数值参数，停机后只读固定报告区。"""
+"""无设备虚拟机。公开报告区与仅供受信任启动器转运的个体区分离。"""
 from contextlib import ExitStack
 import ctypes as c
 from pathlib import Path
@@ -14,17 +14,23 @@ REPORT_SIZE = 0x10000
 U, Q, P = c.c_uint32, c.c_uint64, c.c_void_p
 
 
-def build():
+def build(*, continuity=False, observe=False, experience=False):
     """只编译并提取来宾指令，绝不在宿主启动生成的文件。"""
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         def call(*args):
             subprocess.run(args, cwd=tmp, check=True, timeout=30)
 
-        call("gcc", "-pipe", "-std=c11", "-Os", "-Wall", "-Wextra", "-Werror",
+        source = "continuity.c" if continuity else "guest.c"
+        flags = ["-DCOUNT_ACCESS"] if observe and continuity else []
+        if experience:
+            if not continuity:
+                raise ValueError("经验实验需要接续入口")
+            flags.append("-DEXPERIENCE")
+        call("gcc", *flags, "-pipe", "-std=c11", "-Os", "-Wall", "-Wextra", "-Werror",
              "-ffreestanding", "-fno-builtin", "-fno-stack-protector",
              "-mno-stack-arg-probe", "-mgeneral-regs-only", "-mno-red-zone",
              "-fno-asynchronous-unwind-tables", "-fno-ident",
-             "-c", str(ROOT / "guest.c"), "-o", "guest.o")
+             "-c", str(ROOT / source), "-o", "guest.o")
         call("ld", "--image-base", "0", "--disable-reloc-section", "--no-insert-timestamp",
              "-T", str(ROOT / "guest.ld"), "-e", "boot", "guest.o", "-o", "image.pe")
         call("objcopy", "-j", ".text", "-O", "binary", "image.pe", "image.bin")
@@ -84,7 +90,7 @@ def _registers(call, handle, seed, mode, ticks):
     call("SetVirtualProcessorRegisters", handle, 0, names, len(regs), values)
 
 
-def isolated(image, seed, mode, ticks):
+def isolated(image, seed, mode, ticks, *, transfer=None):
     if not (0 < len(image) <= REPORT - ENTRY and 0 <= seed < 2**32
             and 0 <= mode <= 31 and (not mode & 8 or mode & 2) and 1 <= ticks <= 256):
         raise ValueError("参数越界")
@@ -108,6 +114,8 @@ def isolated(image, seed, mode, ticks):
         for addr, value in [(0x1000, 0x2023), (0x2000, 0x3023), (0x3000, 0xe3)]:
             Q.from_address(base + addr).value = value
         c.memmove(base + ENTRY, image, len(image))
+        if transfer is not None:
+            transfer.prepare(base + 0x30000, base + 0x31000)
         for start, end, perms in [(0x1000, 0x4000, 3), (ENTRY, REPORT, 5), (REPORT, RAM, 3)]:
             call("MapGpaRange", h, base + start, start, end - start, perms)
         call("CreateVirtualProcessor", h, 0, 0)
@@ -130,4 +138,7 @@ def isolated(image, seed, mode, ticks):
         reason = U.from_buffer(context).value
         if reason != 8:
             raise RuntimeError(f"来宾异常退出，原因编号 {reason}，拒绝结果")
-        return c.string_at(base + REPORT, REPORT_SIZE)
+        report = c.string_at(base + REPORT, REPORT_SIZE)
+        if transfer is not None:
+            transfer.finish(base + 0x30000, report)
+        return report

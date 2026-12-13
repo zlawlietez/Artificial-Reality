@@ -13,17 +13,31 @@ static Byte pressure(unsigned mode, unsigned t, unsigned life) {
 }
 
 static Request step(Body *b, const Byte *visible, Byte pulse, unsigned mode,
-                    unsigned budget) {
+                    unsigned budget
+#ifdef EXPERIENCE
+                    , const Byte *previous
+#endif
+                    ) {
     Request r = {0};
     b->acc ^= pulse;
     while (r.cost < budget) {
-        Byte op = b->raw[b->pc++] & 15;
+        Byte instruction = b->raw[b->pc++];
+        Byte op = instruction & 15;
         Byte arg = b->raw[b->pc++];
         Byte x = b->raw[arg];
         ++r.cost;
         switch (op) {
             case 0: b->acc = arg; break;
-            case 1: b->acc = x; break;
+            case 1:
+#ifdef EXPERIENCE
+                /* 仅在自选与消融对照中开放。地址与是否访问均由个体字节决定。 */
+                if (previous && (instruction & 128)) {
+                    b->acc = previous[arg];
+                    break;
+                }
+#endif
+                b->acc = x;
+                break;
             case 2: b->raw[arg] = b->acc; break;
             case 3: b->acc += x; break;
             case 4: b->acc -= x; break;
@@ -33,7 +47,13 @@ static Request step(Body *b, const Byte *visible, Byte pulse, unsigned mode,
             case 8: b->acc <<= x & 7; break;
             case 9: b->acc >>= x & 7; break;
             case 10: if (b->acc) b->pc = arg; break;
-            case 11: b->acc = visible[arg % 64]; break;
+            case 11:
+#ifdef COUNT_ACCESS
+                /* 仅计外部端口收到的分区请求，不记录取回的值。 */
+                ++r.reads[(arg % 64) / WIDTH];
+#endif
+                b->acc = visible[arg % 64];
+                break;
             case 12:
             case 13:
                 r.kind = op == 12 ? WRITE : TRANSFER;
