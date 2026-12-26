@@ -109,16 +109,30 @@ static int control(void) {
     return seen==15;
 }
 
+#ifdef SIGNALS
+#include "signals.h"
+#endif
+
 __attribute__((section(".entry"),noreturn))
 void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
     GroupReport *out=(void *)0x20000;
     Body *body=(void *)0x30000;
+#ifdef SIGNALS
+    unsigned arm=PLURALITY, link=mode&15u, limited=mode>>4;
+    Byte mail[2][MEMBERS]={0};
+    if (ticks!=LIMIT || link>CUT || !control() || !link_control()) {
+        __asm__ volatile ("hlt" ::: "memory");
+        __builtin_unreachable();
+    }
+    unsigned n=MEMBERS;
+#else
     unsigned arm=mode&3, size=mode&~3u;
     if (arm>EXPLORE || (size!=0 && size!=4 && size!=16) || ticks!=LIMIT || !control()) {
         __asm__ volatile ("hlt" ::: "memory");
         __builtin_unreachable();
     }
     unsigned n=size==0 ? 1 : size==4 ? 3 : MEMBERS;
+#endif
     World w={0};
     w.life[0]=w.pool=LIFE;
     w.fuel=SLICE*LIMIT*n;
@@ -138,8 +152,19 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
         Byte pulse=pressure(COUPLED,t,w.life[0]);
         Ballot b={0};
         unsigned spent=0;
+#ifdef SIGNALS
+        unsigned distance=offset_of(seed,t,link);
+#endif
         for (unsigned i=0; i<n; ++i) {
+#ifdef SIGNALS
+            Byte input[64];
+            receive(input,visible,mail[t%2],i,distance,link,limited,t);
+            Request r=step(body+i,input,pulse,COUPLED,SLICE);
+            /* 只传对外请求的数值，不传地址、身份、票数或是否获得补给。静默按零处理。 */
+            mail[1-t%2][i]=r.kind ? r.value : 0;
+#else
             Request r=step(body+i,visible,pulse,COUPLED,SLICE);
+#endif
             spent+=r.cost;
             propose(&b,r);
         }
@@ -164,7 +189,11 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
     out->elapsed=t;
     out->fuel=w.fuel;
     for (unsigned i=0; i<CELLS; ++i) out->final[i]=w.cells[i];
+#ifdef SIGNALS
+    if (!w.life[0]) out->stamp=0x41525331;
+#else
     if (!w.life[0]) out->stamp=0x41524331;
+#endif
     __asm__ volatile ("hlt" ::: "memory");
     __builtin_unreachable();
 }
