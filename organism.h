@@ -17,6 +17,9 @@ static Request step(Body *b, const Byte *visible, Byte pulse, unsigned mode,
 #ifdef EXPERIENCE
                     , const Byte *previous
 #endif
+#ifdef FEEDBACK
+                    , const Byte *echo
+#endif
                     ) {
     Request r = {0};
     b->acc ^= pulse;
@@ -61,7 +64,18 @@ static Request step(Body *b, const Byte *visible, Byte pulse, unsigned mode,
                 r.value = b->acc;
                 r.target = arg >> 6;
                 return r;
-            case 14: if (mode & EXTENDED) b->acc *= x; break;
+            case 14:
+#ifdef FEEDBACK
+                if (echo) {
+                    b->acc = echo[arg & 3];
+#ifdef COUNT_ACCESS
+                    ++r.echoes;
+#endif
+                }
+#else
+                if (mode & EXTENDED) b->acc *= x;
+#endif
+                break;
             case 15: if (mode & EXTENDED) b->acc = x ? b->acc / x : 0; break;
         }
     }

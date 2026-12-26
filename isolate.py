@@ -15,7 +15,7 @@ U, Q, P = c.c_uint32, c.c_uint64, c.c_void_p
 
 
 def build(*, continuity=False, observe=False, experience=False, collective=False,
-          imitation=False, signals=False):
+          imitation=False, signals=False, feedback=False, lineage=False, joint=False):
     """只编译并提取来宾指令，绝不在宿主启动生成的文件。"""
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         def call(*args):
@@ -23,6 +23,14 @@ def build(*, continuity=False, observe=False, experience=False, collective=False
 
         source = "continuity.c" if continuity else "guest.c"
         flags = ["-DCOUNT_ACCESS"] if observe and continuity else []
+        if sum((feedback, lineage, joint, collective, signals, imitation, continuity)) > 1:
+            raise ValueError("各实验必须使用独立入口")
+        if feedback or lineage or joint:
+            source = "imitation.c" if feedback else "lineage.c" if lineage else "joint.c"
+            if feedback:
+                flags.append("-DFEEDBACK")
+            if observe:
+                flags.append("-DCOUNT_ACCESS")
         if signals:
             if collective or continuity or experience or imitation:
                 raise ValueError("传信实验使用独立入口")

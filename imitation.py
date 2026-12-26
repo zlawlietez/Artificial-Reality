@@ -73,7 +73,7 @@ def relay(seed, arm, previous):
     return b"".join(frames[j] for j in indexes)
 
 
-def audit_rows(seed, arm, rows, tape, observed=True):
+def audit_rows(seed, arm, rows, tape, observed=True, *, early=False):
     require(len(tape) == 216 and 0 <= seed < 2**32 and arm in range(9), "入口不符")
     require(48 <= len(rows) <= 96, "寿命越界")
     cells = bytearray()
@@ -86,7 +86,7 @@ def audit_rows(seed, arm, rows, tape, observed=True):
         time, who, cost, kind, addr, old, new, dest, gain, rest, bank, pulse, reads, reflex = row
         require(life and (time, who, dest) == (t, 0, 0) and 1 <= cost <= min(8, fuel), "调度错误")
         require(reads <= cost and (observed or not reads), "读计数错误")
-        if t == 12:
+        if t == (0 if early else 12):
             pool = 48
         period = 1 if life <= 16 else 4 if life <= 32 else 8
         require(pulse == (life < 48 and t % period == 0), "生存扰动错误")
@@ -129,7 +129,7 @@ def audit_rows(seed, arm, rows, tape, observed=True):
         pool -= reward
         life += reward-1
         require((gain, rest, bank) == (reward, life, pool), "补给账目不符")
-        if t == 11:
+        if t == 11 and not early:
             require((life, pool, hits) == (36, 0, [0, 0, 0]), "演示阶段污染独立测试资源")
     require(life == 0 and len(rows)+pool == 96, "提前终止")
     return fuel, bytes(cells), eligible

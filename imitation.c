@@ -7,33 +7,27 @@
 enum { TEACHER=0, TWIN=1, ALONE=2, WATCH=3, MIXED_ORDER=4, EFFECTS=5,
        COPY=6, SHUFFLED_COPY=7, OTHER_COPY=8, DEMO=12 };
 typedef struct { Byte addr, value, scene[16]; } Frame;
-typedef struct { Event event; Byte count, reflex; } Row;
+typedef struct {
+    Event event;
+    Byte count, reflex;
+#ifdef FEEDBACK
+    Byte echoes;
+#endif
+} Row;
 typedef struct {
     uint32_t stamp, seed, arm, observed, elapsed, fuel;
     Byte final[CELLS];
     Row rows[LIMIT];
 } Imitation;
-_Static_assert(sizeof(Row)==14 && sizeof(Imitation)==72+LIMIT*14, "layout");
+#ifdef FEEDBACK
+_Static_assert(sizeof(Row)==15, "echo layout");
+#else
+_Static_assert(sizeof(Row)==14, "layout");
+#endif
+_Static_assert(sizeof(Imitation)==72+LIMIT*sizeof(Row), "report");
 _Static_assert(sizeof(Frame)*DEMO<=4096, "input");
 
-static void fill(Byte *p, unsigned size, uint32_t x) {
-    for (unsigned j=0; j<size; ++j) {
-        x=x*1664525u+1013904223u;
-        p[j]=x>>24;
-    }
-}
-
-static unsigned draw(uint32_t seed, unsigned lane, unsigned bound) {
-    uint32_t x=seed^((lane+1)*0x9e3779b9u);
-    for (;;) {
-        uint32_t z=x;
-        z^=z>>16; z*=0x7feb352du;
-        z^=z>>15; z*=0x846ca68bu;
-        z^=z>>16;
-        if (z>=(0u-bound)%bound) return z%bound;
-        ++x;
-    }
-}
+#include "initial.h"
 
 /* 老师只看始终开放的第一库，固定追随右邻。两种低位习惯不参与发放判据。 */
 static Request teacher(const Byte *visible, unsigned phase, unsigned style) {
@@ -49,7 +43,17 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
     Imitation *out=(void *)0x20000;
     Body *body=(void *)0x30000;
     const Frame *tape=(void *)0x31000;
+    unsigned early=0;
+#ifdef FEEDBACK
+    /* 只增加读端口，不改变学生选择的下一次操作，也不向学生提供来源或得分。 */
+    arm=((const Byte *)tape)[sizeof(Frame)*DEMO];
+    unsigned sense=mode%4;
+    early=mode/4;
+    Byte last[4]={0};
+    if (ticks!=LIMIT || sense>2 || early>1 || arm<ALONE || arm>SHUFFLED_COPY || arm==EFFECTS) {
+#else
     if (ticks!=LIMIT || arm>OTHER_COPY) {
+#endif
         __asm__ volatile ("hlt" ::: "memory");
         __builtin_unreachable();
     }
@@ -67,8 +71,8 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
             uint32_t src=t<24 ? seed : seed^(t==24 ? 0xa5a5a5a5u : 0x3c3c3c3cu);
             fill(w.cells,CELLS,src);
         }
-        /* 观察期无补给。撤离后所有位置在同一时刻首次开放等量补给。 */
-        if (t==DEMO) w.pool=LIFE;
+        /* 总池只开放一次。原入口仍在撤离时才开放。 */
+        if (t==(early ? 0 : DEMO)) w.pool=LIFE;
         advance(&w,phase);
         Byte visible[64]={0};
         for (unsigned j=0; j<CELLS; ++j)
@@ -82,7 +86,11 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
             /* 演示端只有 16 个只读位置，撤离后全部恢复原有的零输入。 */
             for (unsigned j=0; j<WIDTH && t<DEMO; ++j)
                 visible[CELLS+j]=tape[t].scene[j];
-            r=step(body,visible,pulse,COUPLED,SLICE);
+            r=step(body,visible,pulse,COUPLED,SLICE
+#ifdef FEEDBACK
+                   ,sense ? last : 0
+#endif
+                   );
             if (t<DEMO) {
                 unsigned q=draw(seed,3*t,100);
                 /* 先执行原有计算。替换只发生在行动出口，未改写成员的任何字节。 */
@@ -101,6 +109,15 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
         }
         unsigned rule=(t>=36 || (t>=24 && (r.addr&1))) ? 2 : 1;
         Event e=settle(&w,t,0,1,r,pulse,clock,rule);
+#ifdef FEEDBACK
+        if (sense==1) {
+            last[0]=r.kind; last[1]=r.addr; last[2]=r.value;
+            last[3]=e.kind>=WRITE;
+        }
+#ifdef COUNT_ACCESS
+        out->rows[t].echoes=r.echoes;
+#endif
+#endif
         out->rows[t].event=e;
 #ifdef COUNT_ACCESS
         out->rows[t].count=r.reads[3];
@@ -117,7 +134,12 @@ void boot(uint32_t seed, uint32_t mode, uint32_t ticks) {
     out->elapsed=t;
     out->fuel=w.fuel;
     for (unsigned j=0; j<CELLS; ++j) out->final[j]=w.cells[j];
+#ifdef FEEDBACK
+    out->arm=arm+16*mode;
+    if (!w.life[0]) out->stamp=0x41524631;
+#else
     if (!w.life[0]) out->stamp=0x41524931;
+#endif
     __asm__ volatile ("hlt" ::: "memory");
     __builtin_unreachable();
 }

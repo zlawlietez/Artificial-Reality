@@ -4,7 +4,11 @@
 
 这是依据第零点三版研究草案制作的初始原型。当前可运行单体、三体同构和三体混合实验。所有实验体都没有预训练权重、语义标签、任务清单或预写的学习器。能否形成能迁移的认知仍是开放问题。
 
-[模仿与内部传信](LEARNING.md) · [群体表决与少数探索](COLLECTIVE.md) · [自主经验与调用实验](MEMORY.md) · [连续性与观测实验](OBSERVATION.md) · [首轮数据与解读](RESULTS.md) · [机制与先验审查](DESIGN.md) · [隔离边界](ISOLATION.md)
+[跨代传承、自身感知与信息整合](TRANSMISSION.md) · [模仿与内部传信](LEARNING.md) · [群体表决与少数探索](COLLECTIVE.md) · [自主经验与调用实验](MEMORY.md) · [连续性与观测实验](OBSERVATION.md) · [首轮数据与解读](RESULTS.md) · [机制与先验审查](DESIGN.md) · [隔离边界](ISOLATION.md)
+
+## 个体死亡后，经验能否在谱系中持续积累
+
+八代受控谱系中，撤去祖辈示范偶尔会改变孙代的独立行动。换到新地址后，展示动作及后果的七代后代合计有效改写 1211 次，完全新生组为 1210 次。另两项独立实验分别检验学生能否利用自己的最终动作，以及两个成员能否整合各自知道的一位信息。详见[实验图、断链检验、六批结果与复现命令](TRANSMISSION.md)。
 
 ## 先天模仿和群体内部传信分别能带来什么
 
@@ -97,3 +101,6 @@ python -X utf8 run.py --group 单体 --seed 42 --count 1 --ticks 128 --save runs
 | [人工老师和学生](imitation.c) 与 [演示转运和核算](imitation.py) | 观察、直接复制、撤离和迁移 |
 | [内部连线](signals.h) 与 [传信实验](signals.py) | 在百成员等权表决中对照视野和传信方式 |
 | [两项实验汇总](learning_results.py)、[绘图](learning_plot.py) 与 [测试](test_learning.py) | 复核公开轨迹并生成配对结果 |
+| [受控谱系](lineage.py) 与 [断链复核](lineage_cut.py) | 用公开记录检验父代、祖辈的行为影响 |
+| [自身感知](feedback.py) 与 [信息整合](joint.py) | 分别检验动作回传与双成员作答 |
+| [三项实验核算](trio_results.py)、[结果图](trio_plot.py) 与 [测试](test_trio.py) | 分别按种子配对，复核六批实验 |

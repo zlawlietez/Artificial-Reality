@@ -12,6 +12,7 @@ typedef struct {
     uint32_t pool, fuel;
 } World;
 
+#ifndef QUESTIONS
 /* 三种不同的时变访问条件。权限在读写两端执行。 */
 static int allowed(unsigned addr, unsigned t) {
     if (addr >= CELLS) return 0;
@@ -22,17 +23,23 @@ static int allowed(unsigned addr, unsigned t) {
     }
 }
 
+#ifndef SHIFTED_BANK
 static void advance(World *w, unsigned t) {
     unsigned k = t % WIDTH;
     w->cells[k] += 1;
     w->cells[WIDTH + k] ^= w->cells[(k + 1) % WIDTH];
     w->cells[2 * WIDTH + k] += w->cells[WIDTH + (k + 3) % WIDTH];
 }
+#endif
+#endif
 
 typedef struct {
     Byte kind, addr, value, target, cost;
 #ifdef COUNT_ACCESS
     Byte reads[4];
+#ifdef FEEDBACK
+    Byte echoes;
+#endif
 #endif
 } Request;
 
@@ -48,6 +55,7 @@ typedef struct {
 } Report;
 _Static_assert(sizeof(Event) == 12 && sizeof(Report) <= 65536, "report");
 
+#ifndef QUESTIONS
 /* 外部规则只结算有效改写。重复收益依次递减，独立于驱动开关。 */
 #ifdef CONTINUITY
 static Event settle(World *w, unsigned t, unsigned id, unsigned n, Request r,
@@ -94,3 +102,4 @@ static Event apply(World *w, unsigned t, unsigned id, unsigned n, Request r, Byt
     e.pool = w->pool;
     return e;
 }
+#endif
