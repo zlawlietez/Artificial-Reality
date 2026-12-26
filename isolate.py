@@ -14,7 +14,7 @@ REPORT_SIZE = 0x10000
 U, Q, P = c.c_uint32, c.c_uint64, c.c_void_p
 
 
-def build(*, continuity=False, observe=False, experience=False):
+def build(*, continuity=False, observe=False, experience=False, collective=False):
     """只编译并提取来宾指令，绝不在宿主启动生成的文件。"""
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         def call(*args):
@@ -22,6 +22,12 @@ def build(*, continuity=False, observe=False, experience=False):
 
         source = "continuity.c" if continuity else "guest.c"
         flags = ["-DCOUNT_ACCESS"] if observe and continuity else []
+        if collective:
+            if continuity or experience:
+                raise ValueError("群体入口独立运行至自然终止")
+            source = "collective.c"
+            if observe:
+                flags.append("-DCOUNT_DECISIONS")
         if experience:
             if not continuity:
                 raise ValueError("经验实验需要接续入口")
