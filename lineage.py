@@ -45,8 +45,10 @@ def check_input(gen, tape):
                 (k in (2, 3) and addr < 16), "跨代公开动作格式错误")
 
 
-def audit(seed, gen, tape, rows, observed=True):
+def audit(seed, gen, tape, rows, observed=True, *, exchange=False, reverse=False):
     key = identity(seed, gen)
+    world = seed//4 if exchange else seed
+    require(exchange or not reverse, "旧入口不接受规则变化")
     check_input(gen, tape)
     require(48 <= len(rows) <= 96, "寿命越界")
     life, pool, fuel = 48, 0, 768
@@ -62,8 +64,9 @@ def audit(seed, gen, tape, rows, observed=True):
         base = moved*16
         if not phase:
             cells = bytearray(48)
-            cells[base:base+16] = bytes.fromhex(landscape(key ^ 0xa5a5a5a5 if moved else seed))[:16]
-        if t == 12:
+            initial = identity(world, gen) ^ 0xa5a5a5a5 if moved else world
+            cells[base:base+16] = bytes.fromhex(landscape(initial))[:16]
+        if t == (0 if exchange else 12):
             pool = 48
         i = base+phase%16
         cells[i] = (cells[i]+1) % 256
@@ -89,7 +92,7 @@ def audit(seed, gen, tape, rows, observed=True):
         else:
             require(kind in (2, 3) and addr//16 == moved and old == cells[addr], "越权或原值错误")
             peer = cells[base+(addr+1)%16]
-            ok = new != old and (new ^ peer) < 64
+            ok = new != old and ((new ^ peer) >> 6) == (3 if reverse else 0)
             if ok:
                 reward = min((8, 4, 2, 1)[min(hits[moved], 3)], pool, 96-life)
                 hits[moved] += int(reward > 0)

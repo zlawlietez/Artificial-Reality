@@ -1,6 +1,7 @@
-"""三项独立实验共用的公开输入、配对、批次与完整性检查。"""
+"""独立实验共用的公开输入、配对、批次与完整性检查。"""
 import argparse
 import ctypes as c
+from concurrent.futures import ProcessPoolExecutor
 from hashlib import sha256
 import json
 
@@ -37,21 +38,35 @@ def pair(trial, images, fields, *args):
     return on
 
 
-def run(folder, start, count, images, sample, size, *, extra=0):
+def samples(start, count, images, sample, workers):
+    if workers == 1:
+        for seed in range(start, start+count):
+            yield seed, sample(images, seed)
+        return
+    # 每个进程只串行管理自己的虚拟分区，不在线程之间共享宿主映射。
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for block in range(start, start+count, workers):
+            jobs = [(s, pool.submit(sample, images, s))
+                    for s in range(block, min(start+count, block+workers))]
+            for seed, job in jobs:
+                yield seed, job.result()
+
+
+def run(folder, start, count, images, sample, size, *, extra=0, workers=1):
     require(0 < count <= 4096 and 0 <= start <= 2**32-count, "种子范围不符")
+    require(1 <= workers <= 4, "并行度不符")
     folder.mkdir(parents=True, exist_ok=False)
     digest = sha256()
     temp = folder/"核对中.jsonl"
     total = 0
     with temp.open("xb") as log:
-        for i, seed in enumerate(range(start, start+count), 1):
-            rows = sample(images, seed)
+        for i, (seed, rows) in enumerate(samples(start, count, images, sample, workers), 1):
             require(len(rows) == size, "缺少配对条件")
             total += sum(len(x[-1]) for x in rows)
             line = json.dumps([seed, rows], separators=(",", ":")).encode("ascii")+b"\n"
             log.write(line)
             digest.update(line)
-            if not i % 32:
+            if not i % (8 if size>100 else 32):
                 print(folder.name, i, "/", count, flush=True)
     temp.rename(folder/"外部事件.jsonl")
     info = dict(起始种子=start, 种子数=count, 配对轨迹=count*size, 配对周期=total,
@@ -69,7 +84,7 @@ def read(folder, size, *, extra=0):
     ticks = 0
     with (folder/"外部事件.jsonl").open("rb") as f:
         for seed in range(first, first+count):
-            line = f.readline(524288)
+            line = f.readline(max(524288, size*8192))
             require(line.endswith(b"\n"), "记录截断")
             digest.update(line)
             key, entries = json.loads(line)
