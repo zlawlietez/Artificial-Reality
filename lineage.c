@@ -20,6 +20,13 @@ void boot(uint32_t seed, uint32_t gen, uint32_t ticks) {
     Record *out=(void *)0x20000;
     Body *body=(void *)0x30000;
     const Byte *trace=(void *)0x31000;
+#ifdef RECEPTION
+    unsigned access=trace[48];
+    if (access>3) {
+        __asm__ volatile ("hlt" ::: "memory");
+        __builtin_unreachable();
+    }
+#endif
 #ifdef EXCHANGE
     unsigned rule=1, early=0;
     uint32_t world=seed;
@@ -63,6 +70,9 @@ void boot(uint32_t seed, uint32_t gen, uint32_t ticks) {
         for (unsigned j=0; j<WIDTH; ++j) {
             visible[base+j]=w.cells[base+j];
             if (t<WINDOW) visible[CELLS+j]=trace[4*t+j%4];
+#ifdef RECEPTION
+            if (!(access&1)) visible[CELLS+j]=0;
+#endif
         }
         Byte pulse=pressure(COUPLED,t,w.life[0]);
         Request r=step(body,visible,pulse,COUPLED,SLICE);
@@ -74,7 +84,11 @@ void boot(uint32_t seed, uint32_t gen, uint32_t ticks) {
                 r.addr=draw(individual,t*3+1,64);
                 r.value=draw(individual,t*3+2,256);
                 source=1;
+#ifdef RECEPTION
+            } else if ((access&2) && q<75 && trace[4*t]>=WRITE) {
+#else
             } else if (q<75 && trace[4*t]>=WRITE) {
+#endif
                 r.kind=WRITE;
                 r.addr=trace[4*t+1];
                 r.value=trace[4*t+2];
@@ -108,7 +122,12 @@ void boot(uint32_t seed, uint32_t gen, uint32_t ticks) {
     for (unsigned j=0; j<CELLS; ++j) out->final[j]=w.cells[j];
 #ifdef EXCHANGE
     out->generation=gen+16*(rule-1);
+#ifdef RECEPTION
+    out->generation+=32*access;
+    if (!w.life[0]) out->stamp=0x41525231;
+#else
     if (!w.life[0]) out->stamp=0x41525831;
+#endif
 #else
     if (!w.life[0]) out->stamp=0x41524c31;
 #endif

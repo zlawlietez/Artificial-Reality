@@ -53,34 +53,35 @@ def matches(frame, row):
     return (frame[0] >= 2 and row[3] >= 2 and frame[1] == row[4] and frame[2] == row[6])
 
 
-def review(lesson, rows):
+def review(lesson, rows, *, shift=0):
     """是否重做过一个可见动作，重做时是否真正获补。未重做不能算实际失败。"""
     result = []
     for slot, clip in enumerate(lesson.slots):
-        hits = [r for t, r in enumerate(rows[:12])
+        hits = [r for t, r in enumerate(rows[shift:shift+12])
                 if PLANS[lesson.plan][t//3] == slot and matches(clip.data[4*(t%3):], r)]
         result.append((bool(hits), any(r[8] for r in hits)))
     return result
 
 
-def fresh(rows, gen, lane):
+def fresh(rows, gen, lane, *, shift=0):
     for start in (12, 15, 18, 21):
-        block = rows[start:start+3]
+        block = rows[shift+start:shift+start+3]
         data = bytes(v for r in block for v in (r[3], r[4], r[6], r[5]))
         yield Clip(data, any(r[8] for r in block), gen, lane)
 
 
-def choose(seed, gen, lane, policy, lesson, rows):
+def choose(seed, gen, lane, policy, lesson, rows, *, shift=0):
     """每名父代有四段新经历和最多两段接收记录。旧奖赏不顺延。"""
-    require(len(rows)>=48 and rows[-1][9]==0 and lane in range(LANES) and policy in range(8),
+    require(shift in (0, 12) and len(rows)>=48 and rows[-1][9]==0
+            and lane in range(LANES) and policy in range(8),
             "候选来源错误")
     if policy == 0:
         return ()
-    new = list(fresh(rows, gen, lane))
+    new = list(fresh(rows, gen, lane, shift=shift))
     if policy == 1:
         return tuple(new[:2])
     pool = {}
-    for clip, (_, paid) in zip(lesson.slots, review(lesson, rows)):
+    for clip, (_, paid) in zip(lesson.slots, review(lesson, rows, shift=shift)):
         pool[clip.data] = Clip(clip.data, paid, clip.born, clip.lane)
     for clip in new:
         if not any(clip.data):

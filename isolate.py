@@ -16,7 +16,7 @@ U, Q, P = c.c_uint32, c.c_uint64, c.c_void_p
 
 def build(*, continuity=False, observe=False, experience=False, collective=False,
           imitation=False, signals=False, feedback=False, lineage=False, joint=False,
-          exchange=False):
+          exchange=False, reception=False, modules=False, probe=False, routing=False):
     """只编译并提取来宾指令，绝不在宿主启动生成的文件。"""
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         def call(*args):
@@ -24,12 +24,23 @@ def build(*, continuity=False, observe=False, experience=False, collective=False
 
         source = "continuity.c" if continuity else "guest.c"
         flags = ["-DCOUNT_ACCESS"] if observe and continuity else []
-        if sum((feedback, lineage, joint, collective, signals, imitation, continuity, exchange)) > 1:
+        if sum((feedback, lineage, joint, collective, signals, imitation, continuity, exchange,
+                reception, modules, probe, routing)) > 1:
             raise ValueError("各实验必须使用独立入口")
-        if feedback or lineage or joint or exchange:
+        if modules or probe or routing:
+            source = "modules.c"
+            if probe:
+                flags.append("-DPROBE")
+            if routing:
+                flags.append("-DROUTE_CHECK")
+            if observe:
+                flags.append("-DCOUNT_ACCESS")
+        if feedback or lineage or joint or exchange or reception:
             source = "imitation.c" if feedback else "joint.c" if joint else "lineage.c"
-            if exchange:
+            if exchange or reception:
                 flags.append("-DEXCHANGE")
+            if reception:
+                flags.append("-DRECEPTION")
             if feedback:
                 flags.append("-DFEEDBACK")
             if observe:

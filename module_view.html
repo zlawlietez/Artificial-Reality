@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>人工现实 · 匿名模块观察台</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#152f37;--sub:#536c72;--line:#d9e5e4;--a:#007866;--b:#4357ad;--paper:#fff}
+body{margin:0;background:#f1f5f4;color:var(--ink);font:15px/1.55 "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+main{max-width:1210px;margin:auto;padding:25px clamp(10px,3.8vw,44px)}
+header,.row,.options,.metrics,.heads,.detail,.legend{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(24px,3vw,32px);letter-spacing:.02em}
+.small,small,footer{color:var(--sub);font-size:13px}
+.name{color:var(--a);font-size:12px;font-weight:700;letter-spacing:.19em}
+.tabs{background:#dfe8e6;border-radius:10px;padding:4px;display:flex;gap:3px}
+button,select,input{color:var(--ink);font:inherit;background:white;border:1px solid #c9d9d8;border-radius:7px;padding:6px 10px;min-height:36px}
+button,select,input[type=checkbox],input[type=range]{cursor:pointer}
+button:hover,select:hover{border-color:var(--a)}
+button:disabled{cursor:default;opacity:.45}
+.tabs button{padding:7px 20px;border:0;background:none;color:var(--sub)}
+.tabs [aria-pressed=true]{color:white;background:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #dc9839;outline-offset:2px}
+#item{width:94px;text-align:center}
+#info{font-variant-numeric:tabular-nums}
+.options{margin:16px 0;padding:12px 16px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.options label,.cluster{display:flex;align-items:center;gap:8px}
+#whole{min-height:18px;width:17px;accent-color:var(--a)}
+[hidden]{display:none!important}
+.figure{background:var(--paper);padding:14px 19px;border:1px solid var(--line);border-radius:14px}
+.section{--main:var(--a)}
+.section.second{--main:var(--b);margin-top:12px;border-top:1px solid var(--line);padding-top:14px}
+.heads{align-items:center}
+.heads label{font-size:14px;font-weight:bold;color:var(--main)}
+select[id^=arm]{font-weight:bold;color:var(--main);font-size:16px;min-width:175px}
+.metrics{gap:clamp(10px,2.6vw,34px)}
+.metrics span{color:var(--sub);font-size:13px}
+.metrics b{font-size:21px;color:var(--main);margin-left:7px;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;min-width:720px;touch-action:pan-x pan-y}
+.stage{margin-top:6px;overflow:auto}
+.detail{font-size:14px;color:var(--main);padding:5px 0 0;justify-content:flex-start;gap:16px;min-height:26px}
+.legend{margin:10px 0 4px;justify-content:flex-start;gap:15px;font-size:13px;color:var(--sub)}
+.swatch{display:inline-block;border-radius:3px;width:14px;height:12px;margin-right:5px;vertical-align:middle;border:1px solid #0001}
+.range{margin-top:12px;display:flex;align-items:center;gap:18px;padding:12px 0 0;border-top:1px solid var(--line);font-weight:bold}
+.range b{white-space:nowrap;font-variant-numeric:tabular-nums}
+#tick{flex:1;min-width:80px;accent-color:var(--a);padding:0}
+footer{padding:10px 1px 18px}
+#status{padding:32px 0;text-align:center}
+@media(max-width:720px){.options{padding:9px}.figure{padding:12px 9px}.metrics{gap:8px}.metrics b{font-size:17px}.tabs button{padding:6px 12px}.detail{gap:8px}.range{gap:8px}body{font-size:14px}.heads{gap:4px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="name">人工现实　／　只读回放</div><h1>匿名模块观察台</h1></div>
+<div class="tabs"><button id="single" aria-pressed="true">个体对照</button><button id="group" aria-pressed="false">两向传递</button><button id="review" aria-pressed="false">独立复核</button></div></header>
+<div id="status" role="status">正在读取已核对的观测记录…</div>
+<div id="panel" hidden>
+<div class="options">
+<div class="cluster"><label><span id="unit">个体</span><input type="number" id="item" value="1" min="1" step="1" aria-label="样本序号"></label>
+<button id="prev" aria-label="上一例">上一例</button><button id="next" aria-label="下一例">下一例</button></div>
+<div id="family" class="cluster" hidden><label>谱系<select id="lane"></select></label><label>世代<select id="gen"></select></label></div>
+<span id="info" class="small"></span>
+<label><input id="whole" type="checkbox">显示完整寿命</label>
+</div>
+<div class="row"><span id="prevalence" class="small"></span><button id="changed">下一例调用差异</button></div>
+<div class="legend"><span><i class="swatch" style="background:#e9efef"></i>未调用</span><span><i class="swatch" style="background:#73b4ac"></i>一次</span><span><i class="swatch" style="background:#007866"></i>多次</span><span><i class="swatch" style="background:#e2892e"></i>获得补给</span><span>两组颜色分别表示所选条件，深浅反映该周期内的次数。</span></div>
+<section class="figure">
+<div class="section"><div class="heads"><label>甲组　<select id="arm0"></select></label><div class="metrics" id="scores0"></div></div>
+<div class="stage" id="graph0"></div><div id="detail0" class="detail" aria-live="polite"></div></div>
+<div class="section second"><div class="heads"><label>乙组　<select id="arm1"></select></label><div class="metrics" id="scores1"></div></div>
+<div class="stage" id="graph1"></div><div id="detail1" class="detail" aria-live="polite"></div></div>
+<div class="range"><b id="now"></b><input type="range" min="1" value="25" max="48" id="tick" aria-label="查看周期"><button id="diff">下处调用差异</button></div>
+</section>
+<footer>序号按批次和运行顺序排列。打开每个实验时优先定位到第一例调用有差异的样本。模块编号只在同一个体的配对条件间可比。各阶段各 12 周期，换址后再运行至自然终止。上方调用数按显示范围统计，有效改写只看两个独立窗口。<br>只保留周期、匿名模块调用、获补时点、有效改写总数与寿命。没有内部记忆、匹配规则或控制入口。</footer>
+</div>
+</main>
+<script id="localData" type="application/octet-stream">__INDIVIDUAL__</script>
+<script id="socialData" type="application/octet-stream">__GROUP__</script>
+<script id="reviewData" type="application/octet-stream">__RECHECK__</script>
+<script>
+"use strict";
+const names=[__LOCAL_NAMES__,__GROUP_NAMES__,__REVIEW_NAMES__];
+const $=id=>document.getElementById(id);
+let banks=[], mode=0, pair=[], end=48, busy=true;
+async function unpack(id,expected){
+ const raw=atob($(id).textContent.trim()), data=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
+ const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+ const h=new DataView(bytes.buffer),n=h.getUint32(0,true),count=h.getUint32(4,true);
+ if(count!==expected||!n||n*count>bytes.length/51)throw Error("记录数量异常");
+ let idx=new Uint32Array(n*count),p=8;
+ for(let i=0;i<n*count;i++){
+   idx[i]=p;
+   const length=bytes[p];
+   if(length<48||length>96||bytes[p+1]>12||bytes[p+2]>12)throw Error("寿命或窗口异常");
+   p+=3;
+   for(let t=0;t<length;t++){
+     const flag=bytes[p++],k=flag&15;
+     if(flag>24||k>8)throw Error("调用次数异常");
+     for(let j=0;j<k;j++){let v=bytes[p++];if(v<1||v>8)throw Error("编号异常")}
+   }
+ }
+ if(p!==bytes.length)throw Error("记录长度异常");
+ return {n,count,bytes,idx}
+}
+function options(el,list,key){
+ el.replaceChildren(...list.map((label,i)=>new Option(label,String(i))));
+ el.value=String(Math.min(list.length-1,key));
+}
+function offset(arm,item){
+ const b=banks[mode],g=Number($("gen").value),lane=Number($("lane").value);
+ const pos=mode!==1 ? arm : !g ? lane*6+arm : 24+((g-1)*4+lane)*12+arm;
+ return b.idx[item*b.count+pos];
+}
+let changed=[],lastFilter="";
+function distribution(){
+ const b=banks[mode],a=b.bytes;
+ const x=Number($("arm0").value),y=Number($("arm1").value);
+ const filter=[mode,$("gen").value,$("lane").value,x,y].join("/");
+ if(lastFilter===filter)return;
+ lastFilter=filter;changed=[];
+ for(let item=0;item<b.n;item++){
+   let left=offset(x,item)+3,right=offset(y,item)+3;
+   for(let t=0;t<48;t++){
+     let n=a[left++]&15,m=a[right++]&15;
+     let diff=n!==m;
+     for(let k=0;k<n&&!diff;k++)diff=a[left+k]!==a[right+k];
+     if(t>=24&&diff){changed.push(item+1);break}
+     left+=n;right+=m;
+   }
+ }
+ $("changed").disabled=!changed.length;
+ $("prevalence").textContent=(mode===1?"当前谱系和代次，":"")+"第 25 至 48 周期有 "+changed.length+" / "+b.n+" 例调用不同（"+(100*changed.length/b.n).toFixed(1)+"%）。";
+}
+function readTrack(arm){
+ const b=banks[mode],item=Number($("item").value)-1;
+ const a=b.bytes;
+ let p=offset(arm,item),life=a[p++],same=a[p++],moved=a[p++],ticks=[];
+ for(let t=0;t<life;t++){
+    const flag=a[p++],calls=Array.from(a.subarray(p,p+(flag&15)));p+=calls.length;
+    ticks.push({calls,paid:Boolean(flag&16)});
+ }
+ return {life,same,moved,ticks}
+}
+function text(x,y,s,size=12,c="#536c72",anchor="middle"){
+ return '<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+size+'" text-anchor="'+anchor+'">'+s+'</text>';
+}
+function box(x,y,w,h,fill,opacity=1){
+ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="2" fill="'+fill+'" opacity="'+opacity+'"/>';
+}
+function draw(i){
+ const r=pair[i],a=i?"#4357ad":"#007866",w=976/end;
+ const total=r.ticks.slice(0,end).reduce((s,d)=>s+d.calls.length,0);
+ $("scores"+i).innerHTML=[["调用",total],["原址有效",r.same],["换址有效",r.moved],["寿命",r.life]].map(([k,v])=>'<span>'+k+'<b>'+v+'</b></span>').join("");
+ let v='<svg viewBox="0 0 1046 211" role="img" aria-label="各周期匿名调用和补给">';
+ const captions=mode===1?["交流前","接收期","原址独立","换址独立","后续"]:["起始","原址重开","原址独立","换址独立","后续"];
+ for(let j=0;j<5 && j*12<end;j++){
+   const x=60+j*w*12,width=(j===4?end-48:12)*w;
+   v+=box(x,1,width-1,22,"#eef3f2")+text(x+width/2,16,width>=34?captions[j]:"",12);
+ }
+ for(let k=0;k<8;k++)v+=text(51,39+k*17,"模块 "+(k+1),12,"#4b626a","end");
+ v+=text(51,176,"补给",12,"#9c571c","end");
+ for(let j=0;j<end;j++){
+   let t=r.ticks[j],x=60+j*w,counts=new Uint8Array(9);
+   if(t)t.calls.forEach(n=>counts[n]++);
+   for(let k=1;k<=8;k++){
+     let n=counts[k];
+     v+=box(x+0.8,27+(k-1)*17,w-1.6,14,n?a:t?"#e9efef":"#f8faf9",n?Math.min(1,.3+.23*n):1);
+   }
+   v+=box(x+.8,166,w-1.6,11,t?.paid?"#e2892e":t?"#f1f4f3":"#f8faf9");
+   if((j+1)%(end>55?6:3)===0||!j)v+=text(x+w/2,198,j+1,11);
+ }
+ if(end>r.life)v+=box(60+w*r.life,27,(end-r.life)*w,151,"#e1e7e9",.58);
+ v+='<rect id="focus'+i+'" x="60" y="25" width="'+(w-1)+'" height="155" rx="3" fill="none" stroke="#122b37" stroke-width="1.6"/></svg>';
+ const el=$("graph"+i);
+ el.innerHTML=v;
+ const svg=el.querySelector("svg");
+ function pick(e){
+   const rect=svg.getBoundingClientRect(),x=(e.clientX-rect.left)*1046/rect.width;
+   if(x<60||x>=1036)return;
+   $("tick").value=1+Math.floor((x-60)/w);
+   inspect();
+ }
+ svg.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")pick(e)});
+ svg.addEventListener("click",pick);
+}
+function inspect(){
+ const t=Number($("tick").value)-1;
+ $("now").textContent="第 "+(t+1)+" 周期";
+ for(let i=0;i<2;i++){
+   const d=pair[i].ticks[t];
+   $("focus"+i).setAttribute("x",60+t*976/end+.5);
+   $("detail"+i).textContent="第 "+(t+1)+" 周期　"+(!d?"已自然终止":(d.calls.length?"依次调用　"+d.calls.join("、"):"无模块调用")+(d.paid?"　获得补给":""));
+ }
+}
+function different(t){
+ return String(pair[0].ticks[t]?.calls??[])!==String(pair[1].ticks[t]?.calls??[]);
+}
+function render(){
+ if(busy)return;
+ const b=banks[mode],n=Math.max(1,Math.min(b.n,Math.floor(Number($("item").value)||1)));
+ $("item").value=n;$("item").max=b.n;
+ $("prev").disabled=n===1;$("next").disabled=n===b.n;
+ $("info").textContent="共 "+b.n.toLocaleString("zh-CN")+(mode===1?" 个群落":" 个个体");
+ const list=mode===1 && $("gen").value==="0"?names[mode].slice(0,6):names[mode];
+ pair=[0,1].map(i=>{
+   const el=$("arm"+i);
+   if(el.options.length!==list.length)options(el,list,Number(el.value)||0);
+   return readTrack(Number(el.value))
+ });
+ end=$("whole").checked?Math.max(...pair.map(r=>r.life)):48;
+ $("tick").max=end;
+ distribution();draw(0);draw(1);inspect();
+ $("diff").disabled=!Array.from({length:end},(_,t)=>different(t)).some(Boolean);
+}
+function switchMode(next){
+ if(busy)return;
+ mode=next;
+ ["single","group","review"].forEach((id,k)=>$(id).setAttribute("aria-pressed",String(k===mode)));
+ $("unit").textContent=mode===1?"群落":"个体";
+ $("family").hidden=mode!==1;
+ $("item").value=1;
+ $("gen").value=7;$("lane").value=0;
+ options($("arm0"),names[mode],[2,3,0][mode]);options($("arm1"),names[mode],[3,0,1][mode]);
+ $("tick").value=25;
+ distribution();
+ if(changed.length)$("item").value=changed[0];
+ render();
+ jumpToDifference();
+}
+function jumpToDifference(){
+ for(let j=24;j<48;j++)if(different(j)){$("tick").value=j+1;inspect();break}
+}
+async function start(){
+ options($("lane"),["一","二","三","四"],0);
+ options($("gen"),["一","二","三","四","五","六","七","八"],7);
+ banks=await Promise.all([unpack("localData",13),unpack("socialData",360),unpack("reviewData",10)]);
+ $("status").hidden=true;$("panel").hidden=false;busy=false;
+ ["single","group","review"].forEach((id,k)=>$(id).onclick=()=>switchMode(k));
+ ["item","lane","gen","arm0","arm1","whole"].forEach(k=>$(k).onchange=render);
+ $("prev").onclick=()=>{$("item").stepDown();render()};
+ $("next").onclick=()=>{$("item").stepUp();render()};
+ $("changed").onclick=()=>{
+   $("item").value=changed.find(n=>n>Number($("item").value))||changed[0];
+   render();
+   jumpToDifference();
+ };
+ $("tick").oninput=inspect;
+ $("diff").onclick=()=>{
+    const t=Number($("tick").value)-1;
+    for(let j=1;j<=end;j++)if(different((t+j)%end)){
+      $("tick").value=1+(t+j)%end;inspect();return;
+    }
+ };
+ switchMode(0);
+}
+start().catch(()=>{$("status").hidden=false;$("status").textContent="无法解压或核对记录。请使用支持本地解压的新版浏览器。"});
+</script>
+</body></html>

@@ -12,6 +12,7 @@ static Byte pressure(unsigned mode, unsigned t, unsigned life) {
     return t % period == 0;
 }
 
+#ifndef MODULE_PORTS
 static Request step(Body *b, const Byte *visible, Byte pulse, unsigned mode,
                     unsigned budget
 #ifdef EXPERIENCE
@@ -81,3 +82,4 @@ static Request step(Body *b, const Byte *visible, Byte pulse, unsigned mode,
     }
     return r;
 }
+#endif
